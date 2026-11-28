@@ -1,0 +1,3 @@
+mx\edu\backendacademico\repository\jpa\AlumnoJpaAdapter.class
+mx\edu\backendacademico\repository\jpa\AlumnoSpringDataRepository.class
+mx\edu\backendacademico\repository\jpa\AlumnoEntity.class
