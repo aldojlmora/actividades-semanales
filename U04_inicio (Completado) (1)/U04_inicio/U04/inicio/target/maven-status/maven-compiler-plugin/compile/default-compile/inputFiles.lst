@@ -1,0 +1,12 @@
+C:\Users\aldoj\Downloads\U04_inicio\U04\inicio\src\main\java\mx\edu\backendacademico\BackendAcademicoApplication.java
+C:\Users\aldoj\Downloads\U04_inicio\U04\inicio\src\main\java\mx\edu\backendacademico\config\CicloDeVida.java
+C:\Users\aldoj\Downloads\U04_inicio\U04\inicio\src\main\java\mx\edu\backendacademico\config\TiempoConfig.java
+C:\Users\aldoj\Downloads\U04_inicio\U04\inicio\src\main\java\mx\edu\backendacademico\controller\SaludoController.java
+C:\Users\aldoj\Downloads\U04_inicio\U04\inicio\src\main\java\mx\edu\backendacademico\domain\Alumno.java
+C:\Users\aldoj\Downloads\U04_inicio\U04\inicio\src\main\java\mx\edu\backendacademico\domain\EstatusAlumno.java
+C:\Users\aldoj\Downloads\U04_inicio\U04\inicio\src\main\java\mx\edu\backendacademico\domain\Materia.java
+C:\Users\aldoj\Downloads\U04_inicio\U04\inicio\src\main\java\mx\edu\backendacademico\exception\AlumnoNoEncontradoException.java
+C:\Users\aldoj\Downloads\U04_inicio\U04\inicio\src\main\java\mx\edu\backendacademico\exception\MatriculaDuplicadaException.java
+C:\Users\aldoj\Downloads\U04_inicio\U04\inicio\src\main\java\mx\edu\backendacademico\repository\AlumnoRepository.java
+C:\Users\aldoj\Downloads\U04_inicio\U04\inicio\src\main\java\mx\edu\backendacademico\repository\AlumnoRepositoryEnMemoria.java
+C:\Users\aldoj\Downloads\U04_inicio\U04\inicio\src\main\java\mx\edu\backendacademico\service\AlumnoService.java

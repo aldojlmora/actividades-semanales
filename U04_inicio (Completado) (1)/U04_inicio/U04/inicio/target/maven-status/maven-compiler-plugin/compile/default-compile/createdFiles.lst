@@ -1,0 +1,12 @@
+mx\edu\backendacademico\controller\SaludoController.class
+mx\edu\backendacademico\BackendAcademicoApplication.class
+mx\edu\backendacademico\domain\Alumno.class
+mx\edu\backendacademico\repository\AlumnoRepository.class
+mx\edu\backendacademico\exception\AlumnoNoEncontradoException.class
+mx\edu\backendacademico\repository\AlumnoRepositoryEnMemoria.class
+mx\edu\backendacademico\exception\MatriculaDuplicadaException.class
+mx\edu\backendacademico\domain\Materia.class
+mx\edu\backendacademico\config\CicloDeVida.class
+mx\edu\backendacademico\config\TiempoConfig.class
+mx\edu\backendacademico\service\AlumnoService.class
+mx\edu\backendacademico\domain\EstatusAlumno.class
