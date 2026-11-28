@@ -1,0 +1,32 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: academico
+      POSTGRES_USER: academico
+      POSTGRES_PASSWORD: academico
+    volumes:
+      - datos_academicos:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U academico"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  app:
+    build: .
+    # Da margen al cierre de Spring, configurado con 20 segundos por fase.
+    stop_grace_period: 30s
+    ports: ["8080:8080"]
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/academico
+      DB_USER: academico
+      DB_PASSWORD: academico
+      # U12: muestra cada SQL en 'docker compose logs app' ("Hibernate: select ...") para contar aciertos de caché.
+      # Se usa show-sql porque LOGGING_LEVEL_ORG_HIBERNATE_SQL no distingue mayúsculas y no activa el logger org.hibernate.SQL.
+      SPRING_JPA_SHOW_SQL: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  datos_academicos:

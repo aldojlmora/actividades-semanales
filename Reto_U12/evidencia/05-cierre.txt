@@ -1,0 +1,29 @@
+# Cierre de los servicios
+# Fecha: 2026-11-27 17:41:34
+
+$ docker compose ps
+NAME                  IMAGE                COMMAND                  SERVICE    CREATED         STATUS                        PORTS
+reto_u12-app-1        reto_u12-app         "java -jar app.jar"      app        4 minutes ago   Up 3 minutes                  0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp
+reto_u12-postgres-1   postgres:17-alpine   "docker-entrypoint.sÔÇª"   postgres   4 minutes ago   Up About a minute (healthy)   5432/tcp
+
+$ docker compose down
+ Container reto_u12-app-1 Stopping 
+ Container reto_u12-app-1 Stopped 
+ Container reto_u12-app-1 Removing 
+ Container reto_u12-app-1 Removed 
+ Container reto_u12-postgres-1 Stopping 
+ Container reto_u12-postgres-1 Stopped 
+ Container reto_u12-postgres-1 Removing 
+ Container reto_u12-postgres-1 Removed 
+ Network reto_u12_default Removing 
+ Network reto_u12_default Removed 
+
+$ docker compose ps -a
+NAME      IMAGE     COMMAND   SERVICE   CREATED   STATUS    PORTS
+
+$ docker volume ls --filter name=datos_academicos
+DRIVER    VOLUME NAME
+local     inicio_datos_academicos
+local     reto_u12_datos_academicos
+
+Resultado esperado: el volumen datos_academicos sigue en la lista (datos conservados).

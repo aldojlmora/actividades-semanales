@@ -1,0 +1,121 @@
+# Falla controlada de PostgreSQL: readiness, liveness y peticiones
+# Fecha: 2026-11-27 17:37:58
+
+##### 1. PREPARACION (base disponible) #####
+=== Crear alumno A
+> POST /api/v1/alumnos (usuario docente, con cookie de sesion y X-CSRF-TOKEN)
+> cuerpo: {"matricula":"F1127173759A","nombre":"Alumno A","correo":"a.f1127173759@u.mx"}
+< HTTP 201   esperado: 201   => OK   (0.15 s)
+< Location: /api/v1/alumnos/3
+< Content-Type: application/json
+< {"id":3,"matricula":"F1127173759A","nombre":"Alumno A","correo":"a.f1127173759@u.mx","estatus":"ACTIVO","propietario":null}
+
+=== Crear alumno B
+> POST /api/v1/alumnos (usuario docente, con cookie de sesion y X-CSRF-TOKEN)
+> cuerpo: {"matricula":"F1127173759B","nombre":"Alumno B","correo":"b.f1127173759@u.mx"}
+< HTTP 201   esperado: 201   => OK   (0.13 s)
+< Location: /api/v1/alumnos/4
+< Content-Type: application/json
+< {"id":4,"matricula":"F1127173759B","nombre":"Alumno B","correo":"b.f1127173759@u.mx","estatus":"ACTIVO","propietario":null}
+
+=== Consultar A (queda en cache)
+> GET /api/v1/alumnos/3 (usuario docente, SIN cookie de sesion ni X-CSRF-TOKEN)
+< HTTP 200   esperado: 200   => OK   (0.12 s)
+< Content-Type: application/json
+< {"id":3,"matricula":"F1127173759A","nombre":"Alumno A","correo":"a.f1127173759@u.mx","estatus":"ACTIVO","propietario":null}
+
+=== ANTES - Readiness
+> GET /actuator/health/readiness
+< HTTP 200   esperado: 200   => OK   (0.03 s)
+< Content-Type: application/vnd.spring-boot.actuator.v3+json
+< {"status":"UP"}
+
+=== ANTES - Liveness
+> GET /actuator/health/liveness
+< HTTP 200   esperado: 200   => OK   (0.02 s)
+< Content-Type: application/vnd.spring-boot.actuator.v3+json
+< {"status":"UP"}
+
+##### 2. FALLA: se detiene PostgreSQL #####
+$ docker compose stop postgres
+ Container reto_u12-postgres-1 Stopping 
+ Container reto_u12-postgres-1 Stopped 
+
+Readiness paso a HTTP 503 tras -1 s (-1 = no cambio)
+
+=== DURANTE - Readiness
+> GET /actuator/health/readiness
+< HTTP 503   esperado: 503   => OK   (5.05 s)
+< Content-Type: application/vnd.spring-boot.actuator.v3+json
+< {"status":"DOWN"}
+
+=== DURANTE - Liveness (la app sigue viva)
+> GET /actuator/health/liveness
+< HTTP 200   esperado: 200   => OK   (0.03 s)
+< Content-Type: application/vnd.spring-boot.actuator.v3+json
+< {"status":"UP"}
+
+=== DURANTE - Salud global como ADMIN (muestra el componente db)
+> GET /actuator/health (usuario admin, SIN cookie de sesion ni X-CSRF-TOKEN)
+< HTTP 503   esperado: 503   => OK   (5.14 s)
+< Content-Type: application/vnd.spring-boot.actuator.v3+json
+< {"components":{"db":{"details":{"error":"org.springframework.jdbc.CannotGetJdbcConnectionException: Failed to obtain JDBC Connection"},"status":"DOWN"},"diskSpace":{"details":{"total":1081101176832,"free":1022401921024,"threshold":10485760,"path":"/app/.","exists":true},"status":"UP"},"livenessState":{"status":"UP"},"ping":{"status":"UP"},"readinessState":{"status":"UP"},"ssl":{"details":{"expiringChains":[],"invalidChains":[],"validChains":[]},"status":"UP"}},"groups":["liveness","readiness"],"status":"DOWN"}
+
+=== DURANTE - Consultar A (ya estaba en cache)
+> GET /api/v1/alumnos/3 (usuario docente, SIN cookie de sesion ni X-CSRF-TOKEN)
+< HTTP 200   esperado: 200|500   => OK   (0.11 s)
+< Content-Type: application/json
+< {"id":3,"matricula":"F1127173759A","nombre":"Alumno A","correo":"a.f1127173759@u.mx","estatus":"ACTIVO","propietario":null}
+
+=== DURANTE - Consultar B (nunca consultado: necesita la base)
+> GET /api/v1/alumnos/4 (usuario docente, SIN cookie de sesion ni X-CSRF-TOKEN)
+< HTTP 500   esperado: 500   => OK   (5.12 s)
+< Content-Type: application/problem+json
+< {"detail":"No fue posible completar la operación","instance":"/api/v1/alumnos/4","status":500,"title":"Internal Server Error","type":"urn:backend-academico:problema:ERROR_INTERNO","codigo":"ERROR_INTERNO","referencia":"05769f3b-1333-41e7-b9ad-75e4fc63d23a"}
+
+--- Lineas relevantes de los logs de la aplicacion ---
+app-1  | 	at com.zaxxer.hikari.pool.HikariPool.createPoolEntry(HikariPool.java:488) ~[HikariCP-7.0.2.jar!/:na]
+app-1  | 	at com.zaxxer.hikari.pool.HikariPool$PoolEntryCreator.call(HikariPool.java:752) ~[HikariCP-7.0.2.jar!/:na]
+app-1  | 	at com.zaxxer.hikari.pool.HikariPool$PoolEntryCreator.call(HikariPool.java:731) ~[HikariCP-7.0.2.jar!/:na]
+app-1  | 2026-11-27T23:39:47.645Z  WARN 1 --- [backend-academico] [nio-8080-exec-2] org.hibernate.orm.jdbc.error             : HikariPool-1 - Connection is not available, request timed out after 5000ms (total=0, active=0, idle=0, waiting=0)
+app-1  | 2026-11-27T23:39:47.645Z  WARN 1 --- [backend-academico] [nio-8080-exec-2] org.hibernate.orm.jdbc.error             : HikariPool-1 - Connection is not available, request timed out after 5000ms (total=0, active=0, idle=0, waiting=0)
+app-1  | 2026-11-27T23:39:47.648Z ERROR 1 --- [backend-academico] [nio-8080-exec-2] m.e.b.exception.GlobalExceptionHandler   : Falla no prevista referencia=05769f3b-1333-41e7-b9ad-75e4fc63d23a tipo=org.springframework.transaction.CannotCreateTransactionException
+
+##### 3. RECUPERACION: se inicia PostgreSQL de nuevo #####
+$ docker compose start postgres
+ Container reto_u12-postgres-1 Starting 
+ Container reto_u12-postgres-1 Started 
+
+Readiness volvio a HTTP 200 tras 10 s (-1 = no se recupero)
+
+=== DESPUES - Readiness
+> GET /actuator/health/readiness
+< HTTP 200   esperado: 200   => OK   (0.04 s)
+< Content-Type: application/vnd.spring-boot.actuator.v3+json
+< {"status":"UP"}
+
+=== DESPUES - Consultar B (ahora si responde)
+> GET /api/v1/alumnos/4 (usuario docente, SIN cookie de sesion ni X-CSRF-TOKEN)
+< HTTP 200   esperado: 200   => OK   (0.14 s)
+< Content-Type: application/json
+< {"id":4,"matricula":"F1127173759B","nombre":"Alumno B","correo":"b.f1127173759@u.mx","estatus":"ACTIVO","propietario":null}
+
+$ docker compose ps
+NAME                  IMAGE                COMMAND                  SERVICE    CREATED         STATUS                    PORTS
+reto_u12-app-1        reto_u12-app         "java -jar app.jar"      app        2 minutes ago   Up 2 minutes              0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp
+reto_u12-postgres-1   postgres:17-alpine   "docker-entrypoint.sÔÇª"   postgres   2 minutes ago   Up 10 seconds (healthy)   5432/tcp
+
+## RESUMEN
+OK    HTTP 201  esperado 201      Crear alumno A
+OK    HTTP 201  esperado 201      Crear alumno B
+OK    HTTP 200  esperado 200      Consultar A (queda en cache)
+OK    HTTP 200  esperado 200      ANTES - Readiness
+OK    HTTP 200  esperado 200      ANTES - Liveness
+OK    HTTP 503  esperado 503      DURANTE - Readiness
+OK    HTTP 200  esperado 200      DURANTE - Liveness (la app sigue viva)
+OK    HTTP 503  esperado 503      DURANTE - Salud global como ADMIN (muestra el componente db)
+OK    HTTP 200  esperado 200|500  DURANTE - Consultar A (ya estaba en cache)
+OK    HTTP 500  esperado 500      DURANTE - Consultar B (nunca consultado: necesita la base)
+OK    HTTP 200  esperado 200      DESPUES - Readiness
+OK    HTTP 200  esperado 200      DESPUES - Consultar B (ahora si responde)
+Casos con el codigo esperado: 12 de 12

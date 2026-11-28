@@ -1,0 +1,150 @@
+# Peticiones HTTP: exito, 400, 404, 409, seguridad, cache y propietario
+# Fecha: 2026-11-27 17:37:50
+
+Token CSRF obtenido para docente y alumno (matricula de esta ejecucion: R1127173750)
+
+##### A. RESULTADOS HTTP REQUERIDOS #####
+=== A1. EXITO: crear alumno (docente + CSRF)
+> POST /api/v1/alumnos (usuario docente, con cookie de sesion y X-CSRF-TOKEN)
+> cuerpo: {"matricula":"R1127173750","nombre":"Ada Lovelace","correo":"ada.r1127173750@u.mx","propietario":"alumno"}
+< HTTP 201   esperado: 201   => OK   (0.41 s)
+< Location: /api/v1/alumnos/1
+< Content-Type: application/json
+< {"id":1,"matricula":"R1127173750","nombre":"Ada Lovelace","correo":"ada.r1127173750@u.mx","estatus":"ACTIVO","propietario":"alumno"}
+
+=== A2. VALIDACION 400: matricula vacia, nombre corto, correo invalido
+> POST /api/v1/alumnos (usuario docente, con cookie de sesion y X-CSRF-TOKEN)
+> cuerpo: {"matricula":"","nombre":"A","correo":"incorrecto"}
+< HTTP 400   esperado: 400   => OK   (0.13 s)
+< Content-Type: application/problem+json
+< {"detail":"Revisa los campos indicados","instance":"/api/v1/alumnos","status":400,"title":"Bad Request","type":"urn:backend-academico:problema:DATOS_INVALIDOS","codigo":"DATOS_INVALIDOS","campos":[{"campo":"correo","mensaje":"must be a well-formed email address"},{"campo":"matricula","mensaje":"must not be blank"},{"campo":"nombre","mensaje":"size must be between 3 and 120"}]}
+
+=== A3. AUSENCIA 404: alumno inexistente
+> GET /api/v1/alumnos/999999 (usuario docente, SIN cookie de sesion ni X-CSRF-TOKEN)
+< HTTP 404   esperado: 404   => OK   (0.14 s)
+< Content-Type: application/problem+json
+< {"detail":"No existe el alumno con id 999999","instance":"/api/v1/alumnos/999999","status":404,"title":"Not Found","type":"urn:backend-academico:problema:ALUMNO_NO_ENCONTRADO","codigo":"ALUMNO_NO_ENCONTRADO"}
+
+=== A4. CONFLICTO 409: misma matricula otra vez
+> POST /api/v1/alumnos (usuario docente, con cookie de sesion y X-CSRF-TOKEN)
+> cuerpo: {"matricula":"R1127173750","nombre":"Ada Lovelace","correo":"ada.r1127173750@u.mx","propietario":"alumno"}
+< HTTP 409   esperado: 409   => OK   (0.11 s)
+< Content-Type: application/problem+json
+< {"detail":"Ya existe la matrícula R1127173750","instance":"/api/v1/alumnos","status":409,"title":"Conflict","type":"urn:backend-academico:problema:MATRICULA_DUPLICADA","codigo":"MATRICULA_DUPLICADA"}
+
+##### B. RECHAZOS DE SEGURIDAD (causas distintas) #####
+=== B1. 401 por AUSENCIA DE CREDENCIALES: GET sin Authorization
+> GET /api/v1/alumnos
+< HTTP 401   esperado: 401   => OK   (0.06 s)
+< WWW-Authenticate: Basic realm="Realm", charset="UTF-8"
+< Content-Type: application/json
+< {"timestamp":"2026-11-27T23:37:51.632Z","status":401,"error":"Unauthorized","path":"/api/v1/alumnos"}
+
+=== B2. 403 por ROL: alumno con token CSRF valido intenta crear
+> POST /api/v1/alumnos (usuario alumno, con cookie de sesion y X-CSRF-TOKEN)
+> cuerpo: {"matricula":"XR1127173750","nombre":"Intruso","correo":"i@u.mx"}
+< HTTP 403   esperado: 403   => OK   (0.14 s)
+< Content-Type: application/json
+< {"timestamp":"2026-11-27T23:37:51.817Z","status":403,"error":"Forbidden","path":"/api/v1/alumnos"}
+
+=== B3. 403 por CSRF: docente (rol correcto) sin token CSRF
+> POST /api/v1/alumnos (usuario docente, SIN cookie de sesion ni X-CSRF-TOKEN)
+> cuerpo: {"matricula":"YR1127173750","nombre":"Sin token","correo":"s@u.mx"}
+< HTTP 403   esperado: 403   => OK   (0.05 s)
+< Content-Type: application/json
+< {"timestamp":"2026-11-27T23:37:51.913Z","status":403,"error":"Forbidden","path":"/api/v1/alumnos"}
+
+Lectura: B2 y B3 devuelven 403, pero por motivos distintos. En B2 el token es valido y falla la autorizacion (ALUMNO no puede escribir).
+En B3 el rol es correcto (A1 demuestra que ese mismo docente si puede crear) y falla la proteccion CSRF.
+
+##### C. CACHE: se mide cuantas consultas SQL a alumnos llegan a PostgreSQL #####
+=== C1. Primera consulta (fallo de cache: debe ir a PostgreSQL)
+> GET /api/v1/alumnos/1 (usuario docente, SIN cookie de sesion ni X-CSRF-TOKEN)
+< HTTP 200   esperado: 200   => OK   (0.13 s)
+< Content-Type: application/json
+< {"id":1,"matricula":"R1127173750","nombre":"Ada Lovelace","correo":"ada.r1127173750@u.mx","estatus":"ACTIVO","propietario":"alumno"}
+
+=== C2. Segunda consulta identica (acierto de cache)
+> GET /api/v1/alumnos/1 (usuario docente, SIN cookie de sesion ni X-CSRF-TOKEN)
+< HTTP 200   esperado: 200   => OK   (0.11 s)
+< Content-Type: application/json
+< {"id":1,"matricula":"R1127173750","nombre":"Ada Lovelace","correo":"ada.r1127173750@u.mx","estatus":"ACTIVO","propietario":"alumno"}
+
+=== C3. Modificar alumno (invalida la cache)
+> PUT /api/v1/alumnos/1 (usuario docente, con cookie de sesion y X-CSRF-TOKEN)
+> cuerpo: {"nombre":"Ada Byron","correo":"ada.byron.r1127173750@u.mx"}
+< HTTP 200   esperado: 200   => OK   (0.15 s)
+< Content-Type: application/json
+< {"id":1,"matricula":"R1127173750","nombre":"Ada Byron","correo":"ada.byron.r1127173750@u.mx","estatus":"ACTIVO","propietario":"alumno"}
+
+=== C4. Consulta tras modificar (debe traer datos nuevos desde PostgreSQL)
+> GET /api/v1/alumnos/1 (usuario docente, SIN cookie de sesion ni X-CSRF-TOKEN)
+< HTTP 200   esperado: 200   => OK   (0.13 s)
+< Content-Type: application/json
+< {"id":1,"matricula":"R1127173750","nombre":"Ada Byron","correo":"ada.byron.r1127173750@u.mx","estatus":"ACTIVO","propietario":"alumno"}
+
+SELECT sobre alumnos en logs -> consulta 1: +0 | consulta 2: +0 | consulta tras PUT: +0
+REVISAR: los contadores no coinciden con lo esperado (+>=1, +0, +>=1).
+Cuerpo de C4 (debe mostrar el nombre nuevo): {"id":1,"matricula":"R1127173750","nombre":"Ada Byron","correo":"ada.byron.r1127173750@u.mx","estatus":"ACTIVO","propietario":"alumno"}
+
+##### D. ACCESO POR PROPIETARIO #####
+=== D0. Crear alumno de OTRA persona (propietario otra-persona)
+> POST /api/v1/alumnos (usuario docente, con cookie de sesion y X-CSRF-TOKEN)
+> cuerpo: {"matricula":"R1127173757B","nombre":"Emmy Noether","correo":"emmy.r1127173757b@u.mx","propietario":"otra-persona"}
+< HTTP 201   esperado: 201   => OK   (0.12 s)
+< Location: /api/v1/alumnos/2
+< Content-Type: application/json
+< {"id":2,"matricula":"R1127173757B","nombre":"Emmy Noether","correo":"emmy.r1127173757b@u.mx","estatus":"ACTIVO","propietario":"otra-persona"}
+
+=== D1. El alumno consulta SU registro
+> GET /api/v1/alumnos/1 (usuario alumno, SIN cookie de sesion ni X-CSRF-TOKEN)
+< HTTP 200   esperado: 200   => OK   (0.11 s)
+< Content-Type: application/json
+< {"id":1,"matricula":"R1127173750","nombre":"Ada Byron","correo":"ada.byron.r1127173750@u.mx","estatus":"ACTIVO","propietario":"alumno"}
+
+=== D2. El alumno consulta el registro de OTRA persona (404, no revela que existe)
+> GET /api/v1/alumnos/2 (usuario alumno, SIN cookie de sesion ni X-CSRF-TOKEN)
+< HTTP 404   esperado: 404   => OK   (0.12 s)
+< Content-Type: application/problem+json
+< {"detail":"No existe el alumno con id 2","instance":"/api/v1/alumnos/2","status":404,"title":"Not Found","type":"urn:backend-academico:problema:ALUMNO_NO_ENCONTRADO","codigo":"ALUMNO_NO_ENCONTRADO"}
+
+=== D3. El docente consulta el registro de otra persona
+> GET /api/v1/alumnos/2 (usuario docente, SIN cookie de sesion ni X-CSRF-TOKEN)
+< HTTP 200   esperado: 200   => OK   (0.12 s)
+< Content-Type: application/json
+< {"id":2,"matricula":"R1127173757B","nombre":"Emmy Noether","correo":"emmy.r1127173757b@u.mx","estatus":"ACTIVO","propietario":"otra-persona"}
+
+=== D4. El alumno lista alumnos (solo debe ver los suyos)
+> GET /api/v1/alumnos (usuario alumno, SIN cookie de sesion ni X-CSRF-TOKEN)
+< HTTP 200   esperado: 200   => OK   (0.13 s)
+< Content-Type: application/json
+< [{"id":1,"matricula":"R1127173750","nombre":"Ada Byron","correo":"ada.byron.r1127173750@u.mx","estatus":"ACTIVO","propietario":"alumno"}]
+
+Lista del alumno: 1 registro(s) propio(s) y 0 ajeno(s) (esperado: ajenos = 0)
+=== D5. El docente lista alumnos (ve todos)
+> GET /api/v1/alumnos (usuario docente, SIN cookie de sesion ni X-CSRF-TOKEN)
+< HTTP 200   esperado: 200   => OK   (0.12 s)
+< Content-Type: application/json
+< [{"id":1,"matricula":"R1127173750","nombre":"Ada Byron","correo":"ada.byron.r1127173750@u.mx","estatus":"ACTIVO","propietario":"alumno"},{"id":2,"matricula":"R1127173757B","nombre":"Emmy Noether","correo":"emmy.r1127173757b@u.mx","estatus":"ACTIVO","propietario":"otra-persona"}]
+
+Registros visibles para el docente: 2 (incluye propios y ajenos)
+
+## RESUMEN
+OK    HTTP 201  esperado 201      A1. EXITO: crear alumno (docente + CSRF)
+OK    HTTP 400  esperado 400      A2. VALIDACION 400: matricula vacia, nombre corto, correo invalido
+OK    HTTP 404  esperado 404      A3. AUSENCIA 404: alumno inexistente
+OK    HTTP 409  esperado 409      A4. CONFLICTO 409: misma matricula otra vez
+OK    HTTP 401  esperado 401      B1. 401 por AUSENCIA DE CREDENCIALES: GET sin Authorization
+OK    HTTP 403  esperado 403      B2. 403 por ROL: alumno con token CSRF valido intenta crear
+OK    HTTP 403  esperado 403      B3. 403 por CSRF: docente (rol correcto) sin token CSRF
+OK    HTTP 200  esperado 200      C1. Primera consulta (fallo de cache: debe ir a PostgreSQL)
+OK    HTTP 200  esperado 200      C2. Segunda consulta identica (acierto de cache)
+OK    HTTP 200  esperado 200      C3. Modificar alumno (invalida la cache)
+OK    HTTP 200  esperado 200      C4. Consulta tras modificar (debe traer datos nuevos desde PostgreSQL)
+OK    HTTP 201  esperado 201      D0. Crear alumno de OTRA persona (propietario otra-persona)
+OK    HTTP 200  esperado 200      D1. El alumno consulta SU registro
+OK    HTTP 404  esperado 404      D2. El alumno consulta el registro de OTRA persona (404, no revela que existe)
+OK    HTTP 200  esperado 200      D3. El docente consulta el registro de otra persona
+OK    HTTP 200  esperado 200      D4. El alumno lista alumnos (solo debe ver los suyos)
+OK    HTTP 200  esperado 200      D5. El docente lista alumnos (ve todos)
+Casos con el codigo esperado: 17 de 17

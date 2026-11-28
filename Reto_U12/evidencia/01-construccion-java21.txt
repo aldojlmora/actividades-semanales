@@ -1,0 +1,47 @@
+# Construccion y pruebas (java21)
+# Fecha: 2026-11-27 17:30:28
+
+$ java -version
+java version "21.0.12.1" 2026-08-18 LTS
+Java(TM) SE Runtime Environment (build 21.0.12.1+1-LTS-4)
+Java HotSpot(TM) 64-Bit Server VM (build 21.0.12.1+1-LTS-4, mixed mode, sharing)
+
+$ .\mvnw.cmd -v
+Apache Maven 3.9.11 (3e54c93a704957b63ee3494413a2b544fd3d825b)
+Maven home: C:\Users\aldoj\.m2\wrapper\dists\apache-maven-3.9.11\03d7e36a140982eea48e22c1dcac01d8862b2550b2939e09a0809bbc5182a5bc
+Java version: 21.0.12.1, vendor: Oracle Corporation, runtime: C:\jdks\jdk-21.0.12.1
+Default locale: es_MX, platform encoding: UTF-8
+OS name: "windows 11", version: "10.0", arch: "amd64", family: "windows"
+
+$ .\mvnw.cmd clean test package
+[INFO] Running mx.edu.backendacademico.BackendAcademicoApplicationTests
+2026-11-27T17:30:56.670-06:00  INFO 21068 --- [backend-academico] [           main] m.e.b.BackendAcademicoApplicationTests   : Started BackendAcademicoApplicationTests in 11.25 seconds (process running for 12.65)
+Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 12.70 s -- in mx.edu.backendacademico.BackendAcademicoApplicationTests
+[INFO] Running mx.edu.backendacademico.controller.AlumnoControllerTest
+This generated password is for development use only. Your security configuration must be updated before running your application in production.
+2026-11-27T17:30:58.929-06:00  INFO 21068 --- [backend-academico] [           main] m.e.b.controller.AlumnoControllerTest    : Started AlumnoControllerTest in 1.266 seconds (process running for 14.908)
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.117 s -- in mx.edu.backendacademico.controller.AlumnoControllerTest
+[INFO] Running mx.edu.backendacademico.controller.SeguridadTest
+2026-11-27T17:31:00.873-06:00  INFO 21068 --- [backend-academico] [           main] m.e.b.controller.SeguridadTest           : Started SeguridadTest in 1.112 seconds (process running for 16.852)
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.045 s -- in mx.edu.backendacademico.controller.SeguridadTest
+[INFO] Running mx.edu.backendacademico.domain.AlumnoTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.029 s -- in mx.edu.backendacademico.domain.AlumnoTest
+[INFO] Running mx.edu.backendacademico.repository.PostgresIntegrationTest
+2026-11-27T17:31:12.237-06:00  INFO 21068 --- [backend-academico] [           main] m.e.b.r.PostgresIntegrationTest          : Started PostgresIntegrationTest in 2.91 seconds (process running for 28.216)
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.69 s -- in mx.edu.backendacademico.repository.PostgresIntegrationTest
+[INFO] Running mx.edu.backendacademico.service.AlumnoServiceTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.176 s -- in mx.edu.backendacademico.service.AlumnoServiceTest
+[INFO] Running mx.edu.backendacademico.service.CalendarioClientTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.053 s -- in mx.edu.backendacademico.service.CalendarioClientTest
+[INFO] Tests run: 23, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  42.822 s
+Codigo de salida de Maven: 0  (0 = correcto)
+Registro completo: evidencia\01-maven-java21.log
+
+$ javap -v -cp target\classes mx.edu.backendacademico.BackendAcademicoApplication | findstr major
+  major version: 65
+(major version 65 = bytecode de Java 21, porque el pom fija maven.compiler.release=21)
+
+JAR: backend-academico-0.0.12-SNAPSHOT.jar  59719502 bytes
